@@ -2,9 +2,11 @@
 '''
 
 from typing import TYPE_CHECKING, List, Tuple, Dict, Any
-from sequence.network_management.reservation import ResourceReservationProtocol, Reservation, ResourceReservationMessage, QCap, RSVPMsgType
+from sequence.network_management.reservation import Reservation
+from sequence.network_management.rsvp import RSVPMsgType, RSVPProtocol as ResourceReservationProtocol,RSVPMessage as ResourceReservationMessage, QCap
 from sequence.resource_management.rule_manager import Rule
-from sequence.network_management.reservation import eg_rule_condition, ep_rule_condition1, ep_rule_condition2, es_rule_conditionB1, es_rule_conditionA, es_rule_conditionB2
+# from sequence.network_management.reservation import 
+from sequence.resource_management.action_condition_set import eg_rule_condition, ep_rule_condition_request as ep_rule_condition1, ep_rule_condition_await as ep_rule_condition2, es_rule_condition_B as es_rule_conditionB1, es_rule_condition_A as es_rule_conditionA, es_rule_condition_B_end as es_rule_conditionB2
 from sequence.kernel.event import Event
 from sequence.kernel.process import Process
 from sequence.resource_management.memory_manager import MemoryInfo

@@ -4,7 +4,7 @@
 import numpy as np
 from typing import List
 from sequence.topology.node import QuantumRouter, BSMNode
-from sequence.network_management.routing import StaticRoutingProtocol
+from sequence.network_management.routing_static import StaticRoutingProtocol
 from sequence.kernel.timeline import Timeline
 from sequence.network_management.network_manager import NetworkManager
 from sequence.utils import log
