@@ -650,7 +650,7 @@ class ResourceManagerAdaptive(ResourceManager):
             priority += 1
 
             action_args = {"encoding_type": "single_heralded"}
-            rule = Rule(priority, es_rule_actionB_adaptive, es_rule_conditionB2, action_args, condition_args)
+            rule = Rule(priority, es_rule_actionB_adaptive, es_rule_conditionB1, action_args, condition_args)
             rules.append(rule)
             priority += 1
 
