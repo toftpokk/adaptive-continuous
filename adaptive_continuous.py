@@ -256,7 +256,7 @@ class AdaptiveContinuousProtocol(Protocol):
                 self.adaptive_memory_used -= 1
             else:                             # neighbor has available memory
                 resource_manager = self.get_resource_manager()
-                resource_manager.create_rules_adaptive(path, reservation, self.resource_reservation.timecards)
+                resource_manager.create_rules_adaptive(msg.path, msg.reservation, self.resource_reservation.timecards)
                 log.logger.info(f'{self.owner.name} attempting to establish entanglement link {self.owner.name}-{src}')
             self.start_delay(delay = self.delay_remote_response)
         
