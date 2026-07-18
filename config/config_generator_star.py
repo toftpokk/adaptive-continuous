@@ -14,26 +14,21 @@ Optional Args:
     -d --directory (str): name of the output directory (default tmp)
     -o --output (str): name of the output file (default out.json).
     -s --stop (float): simulation stop time (in s) (default infinity).
-    -p --parallel: sets simulation as parallel and requires addition args:
-        server ip (str): IP address of quantum manager server.
-        server port (int): port quantum manager server is attached to.
-        num. processes (int): number of processes to use for simulation.
-        sync/async (bool): denotes if timelines should be synchronous (true) or not (false).
-        lookahead (int): simulation lookahead time for timelines (in ps).
-    -n --nodes (str): path to csv file providing process information for nodes.
+    -gf --gate_fidelity (float): fidelity of two-qubit gates
+    -mf --measurement_fidelity (float): fidelity of measurements
+
+python config/config_generator_star.py 5 20 10 1 0.0002 1 -d config -o star_5.json -s 10 -gf 0.99 -mf 0.99
 """
 
 import argparse
 import json
 import os
 
-from sequence.utils.config_generator import add_default_args, get_node_csv, generate_node_procs, generate_nodes, generate_classical, final_config, router_name_func
+from sequence.utils.config_generator import add_default_args, generate_nodes, generate_classical, final_config, router_name_func
 from sequence.topology.topology import Topology
 from sequence.topology.router_net_topo import RouterNetTopo
 
 
-
-# parse args
 parser = argparse.ArgumentParser()
 parser.add_argument('star_size', type=int, help='number of non-center network nodes')
 parser.add_argument('memo_size_center', type=int, help='number of memories on center node')
@@ -53,49 +48,46 @@ output_dict[Topology.ALL_TEMPLATES] = \
         },
         "adaptive_protocol": {
             "MemoryArray": {
-                "fidelity": 0.98,
-                "efficiency": 0.5
+                "fidelity": 0.95,
+                "efficiency": 0.6,
+                "coherence_time": 2,
+                "decoherence_errors": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333]
             },
-            "adaptive_max_memory": 2
+            "adaptive_max_memory": 0,
+            "encoding_type": "single_heralded",
+            "SingleHeraldedBSM": {
+                "detectors": [
+                    {"efficiency": 0.95},
+                    {"efficiency": 0.95}
+                ]
+            }
         }
     }
 
-# get csv file (if present) and node names
-if args.nodes:
-    node_procs = get_node_csv(args.nodes)
-    # assume center node is last listed
-    center_name = list(node_procs.keys())[-1]
-else:
-    node_procs = generate_node_procs(args.parallel, args.star_size+1, router_name_func)
-    # rename center router
-    center_name = "router_center"
-    proc = node_procs[router_name_func(args.star_size)]
-    del node_procs[router_name_func(args.star_size)]
-    node_procs[center_name] = proc
-router_names = list(node_procs.keys())
+router_names = [router_name_func(i) for i in range(args.star_size)]
+center_name = "router_center"
+router_names.append(center_name)
+all_names = router_names  # end nodes first, center last
 
-# generate nodes, with middle having different num
 template = 'adaptive_protocol'
-nodes = generate_nodes(node_procs, router_names, args.memo_size, template)
+nodes = generate_nodes(all_names, args.memo_size, template, args.gate_fidelity, args.measurement_fidelity)
 for node in nodes:
     if node[Topology.NAME] == center_name:
         node[RouterNetTopo.MEMO_ARRAY_SIZE] = args.memo_size_center
         break
 
-# generate quantum links
+# generate bsm nodes (one per end node, connecting to center)
 qchannels = []
 cchannels = []
 bsm_names = ["BSM_" + str(i) for i in range(args.star_size)]
 bsm_nodes = [{Topology.NAME: bsm_name,
               Topology.TYPE: RouterNetTopo.BSM_NODE,
-              Topology.SEED: i}
-              for i, bsm_name in enumerate(bsm_names)]
-if args.parallel:
-    for i in range(args.star_size):
-        bsm_nodes[i][RouterNetTopo.GROUP] = nodes[i][RouterNetTopo.GROUP]
+              Topology.SEED: i,
+              RouterNetTopo.TEMPLATE: template}
+             for i, bsm_name in enumerate(bsm_names)]
 
-for node_name, bsm_name in zip(router_names, bsm_names):
-    # qchannels
+for node_name, bsm_name in zip(router_names[:-1], bsm_names):  # exclude center
+    # qchannels: end node <-> BSM <-> center
     qchannels.append({Topology.SRC: node_name,
                       Topology.DST: bsm_name,
                       Topology.DISTANCE: args.qc_length * 500,
@@ -105,23 +97,18 @@ for node_name, bsm_name in zip(router_names, bsm_names):
                       Topology.DISTANCE: args.qc_length * 500,
                       Topology.ATTENUATION: args.qc_atten})
     # cchannels
-    cchannels.append({Topology.SRC: node_name,
-                      Topology.DST: bsm_name,
-                      Topology.DELAY: args.cc_delay * 1e9})
-    cchannels.append({Topology.SRC: center_name,
-                      Topology.DST: bsm_name,
-                      Topology.DELAY: args.cc_delay * 1e9})
-    cchannels.append({Topology.SRC: bsm_name,
-                      Topology.DST: node_name,
-                      Topology.DELAY: args.cc_delay * 1e9})
-    cchannels.append({Topology.SRC: bsm_name,
-                      Topology.DST: center_name,
-                      Topology.DELAY: args.cc_delay * 1e9})
+    for node in [node_name, center_name]:
+        cchannels.append({Topology.SRC: bsm_name,
+                          Topology.DST: node,
+                          Topology.DELAY: int(args.cc_delay * 1e9)})
+        cchannels.append({Topology.SRC: node,
+                          Topology.DST: bsm_name,
+                          Topology.DELAY: int(args.cc_delay * 1e9)})
 
 output_dict[Topology.ALL_NODE] = nodes + bsm_nodes
 output_dict[Topology.ALL_Q_CHANNEL] = qchannels
 
-# generate classical links
+# generate classical links between routers
 router_cchannels = generate_classical(router_names, args.cc_delay)
 cchannels += router_cchannels
 output_dict[Topology.ALL_C_CHANNEL] = cchannels
@@ -133,5 +120,3 @@ final_config(output_dict, args)
 path = os.path.join(args.directory, args.output)
 output_file = open(path, 'w')
 json.dump(output_dict, output_file, indent=4)
-
-# python config/config_generator_star.py 5 20 10 1 0.0002 1 -d config -o star_5.json -s 10
