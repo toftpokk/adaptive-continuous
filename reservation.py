@@ -410,14 +410,14 @@ class ResourceReservationProtocolAdaptive(ResourceReservationProtocol):
         if index == 0:                 # initiator
             condition_args = {"memory_indices": memory_indices, "target_remote": path[-1], "fidelity": reservation.fidelity}
             action_args = {"encoding_type": "single_heralded"}
-            rule = Rule(priority, es_rule_actionB_adaptive, es_rule_conditionB1, action_args, condition_args)
+            rule = Rule(priority, es_rule_actionB_adaptive, es_rule_conditionB2, action_args, condition_args)
             rules.append(rule)
             priority += 1
 
         elif index == len(path) - 1:   # responder
             action_args = {"encoding_type": "single_heralded"}
             condition_args = {"memory_indices": memory_indices, "target_remote": path[0], "fidelity": reservation.fidelity}
-            rule = Rule(priority, es_rule_actionB_adaptive, es_rule_conditionB1, action_args, condition_args)
+            rule = Rule(priority, es_rule_actionB_adaptive, es_rule_conditionB2, action_args, condition_args)
             rules.append(rule)
             priority += 1
 
@@ -474,17 +474,16 @@ class ResourceReservationProtocolAdaptive(ResourceReservationProtocol):
             qcap = QCap(self.owner.name)
             msg.qcaps.append(qcap)
             path = [qcap.node for qcap in msg.qcaps]
-            if self.schedule(msg.reservation):   # schedule success
-                if self.owner.name == msg.reservation.responder: # this node is the responder
-                    rules = self.create_rules_request(path, reservation=msg.reservation)
-                    self.load_rules(rules, msg.reservation)
+            if self.schedule(msg.reservation):
+                if self.owner.name == msg.reservation.responder:
+                    self.accepted_reservations.append(msg.reservation)
                     msg.reservation.set_path(path)
                     new_msg = ResourceReservationMessage(RSVPMsgType.APPROVE, self.name, msg.reservation, path=path)
-                    self._pop(msg=msg)
+                    self._pop(msg=new_msg)
                     self._push(dst=None, msg=new_msg, next_hop=src)
-                else:                                            # this node is an intermediate node (not responder)
+                else:
                     self._push(dst=msg.reservation.responder, msg=msg)
-            else:                                # schedule failed
+            else:
                 new_msg = ResourceReservationMessage(RSVPMsgType.REJECT, self.name, msg.reservation, path=path)
                 self._push(dst=None, msg=new_msg, next_hop=src)
         elif msg.msg_type == RSVPMsgType.REJECT:
@@ -496,11 +495,9 @@ class ResourceReservationProtocolAdaptive(ResourceReservationProtocol):
                 next_hop = self.next_hop_when_tracing_back(msg.path)
                 self._push(dst=None, msg=msg, next_hop=next_hop)
         elif msg.msg_type == RSVPMsgType.APPROVE:
-            rules = self.create_rules_request(msg.path, msg.reservation)
-            self.load_rules(rules, msg.reservation)
-            if msg.reservation.initiator == self.owner.name:
-                self._pop(msg=msg)
-            else:
+            self.accepted_reservations.append(msg.reservation)
+            self._pop(msg=msg)
+            if msg.reservation.initiator != self.owner.name:
                 next_hop = self.next_hop_when_tracing_back(msg.path)
                 self._push(dst=None, msg=msg, next_hop=next_hop)
         else:

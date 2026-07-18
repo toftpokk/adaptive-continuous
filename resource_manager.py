@@ -9,6 +9,7 @@ from sequence.components.memory import Memory
 from sequence.resource_management.memory_manager import MemoryInfo
 from sequence.utils import log
 from sequence.network_management.reservation import Reservation
+from sequence.network_management.memory_timecard import MemoryTimeCard
 from sequence.resource_management.rule_manager import Arguments
 from sequence.resource_management.resource_manager import RequestConditionFunc, ResourceManagerMsgType, ResourceManagerMessage
 from sequence.kernel.process import Process
@@ -17,7 +18,7 @@ from sequence.resource_management.rule_manager import Rule
 
 from generation import EntanglementGenerationAadaptive, ShEntanglementGenerationAadaptive
 from memory_manager import MemoryManagerAdaptive
-from reservation import ReservationAdaptive
+from reservation import ResourceReservationProtocolAdaptive, ReservationAdaptive, eg_rule_action1_adaptive, eg_rule_action2_adaptive, eg_req_func_adaptive, eg_rule_condition
 from adaptive_continuous import AdaptiveContinuousProtocol, AdaptiveContinuousMessage, ACMsgType
 from purification import BBPSSW_bds
 
@@ -272,3 +273,24 @@ class ResourceManagerAdaptive(ResourceManager):
         
         for rule in rule_to_expire:
             self.expire(rule)
+
+    def generate_load_rules(self, path: list[str], reservation: Reservation, timecards: list[MemoryTimeCard], memory_array_name: str):
+        """Override parent to delegate rule creation to the adaptive RSVP.
+        """
+        rsvp = self.owner.network_manager.protocol_stack[-1]
+        rules = rsvp.create_rules_request(path, reservation)
+
+        for rule in rules:
+            process = Process(self, "load", [rule])
+            event = Event(reservation.start_time, process, self.owner.timeline.schedule_counter)
+            self.owner.timeline.schedule(event)
+            process = Process(self, "expire", [rule])
+            event = Event(reservation.end_time, process, self.owner.timeline.schedule_counter)
+            self.owner.timeline.schedule(event)
+
+        for card in timecards:
+            if reservation in card.reservations:
+                process = Process(self, "update",
+                                  [None, self.owner.components[memory_array_name][card.memory_index], "RAW"])
+                event = Event(reservation.end_time, process, self.owner.timeline.schedule_counter)
+                self.owner.timeline.schedule(event)
