@@ -25,7 +25,7 @@ def linear_entanglement_generation(verbose=False):
     # level = logging.DEBUG
     # logging.basicConfig(level=level, filename='', filemode='w')
     
-    network_config = 'config/line_2_bk.json'
+    network_config = 'config/line_1.json'
     # network_config = 'config/random_5.json'
     network_topo = RouterNetTopo(network_config)
     tl = network_topo.get_timeline()
@@ -493,8 +493,8 @@ def app_5_node_line_request2_queue():
 
     network_config = 'config/line_5.json'
 
-    # log_filename = 'log/linear_adaptive'
-    log_filename = 'log/queue_tts/line5,qmem=0'
+    log_filename = 'log/linear_adaptive'
+    # log_filename = 'log/queue_tts/line5,qmem=0'
 
     network_topo = RouterNetTopoAdaptive(network_config)
     
@@ -519,10 +519,10 @@ def app_5_node_line_request2_queue():
 
     REQUEST_PERIOD = 0.1 # seconds, request incoming rate, assuming reqeust arrives one by one
     DELTA = 0.02
-    mem_size = 5
+    mem_size = 2
     num_nodes = len(name_to_apps)
     traffic_matrix = TrafficMatrix(num_nodes)
-    traffic_matrix.line_5()
+    traffic_matrix.line_2()
     request_queue = []
     request_queue = traffic_matrix.get_request_queue_tts(request_queue=request_queue, request_period=REQUEST_PERIOD, delta=DELTA, start_time = 0, end_time=0.1, memo_size=mem_size, fidelity=0.7, entanglement_number=1, seed=0)
     for request in request_queue[:]:
@@ -760,12 +760,12 @@ if __name__ == '__main__':
     # linear_entanglement_generation(verbose)
     # linear_swapping(verbose)
     # linear_adaptive(verbose)
-    # app_2_node_linear_adaptive(verbose)
+    app_2_node_linear_adaptive(verbose)
     # app_2_node_line_request2_queue()
 
     # app_5_node_linear_adaptive(verbose)
 
-    app_5_node_line_request2_queue()
+    # app_5_node_line_request2_queue()
 
     # app_5_node_star_adaptive(verbose)
     # app_10_node_bottleneck_adaptive(verbose)
